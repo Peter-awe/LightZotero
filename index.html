@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LitDigest — Paper Review Dashboard</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:#f8f9fa;color:#2c3e50;line-height:1.6}
+
+/* ===== TOP BAR ===== */
+.topbar{position:fixed;top:0;left:0;right:0;height:56px;background:#fff;border-bottom:1px solid #dee2e6;display:flex;align-items:center;padding:0 24px;z-index:100;gap:16px}
+.topbar-title{font-size:18px;font-weight:700;white-space:nowrap;color:#2c3e50}
+.search-box{flex:0 0 280px;position:relative}
+.search-box input{width:100%;height:36px;border:1px solid #ced4da;border-radius:6px;padding:0 12px 0 36px;font-size:14px;outline:none;transition:border-color .2s}
+.search-box input:focus{border-color:#3498db;box-shadow:0 0 0 3px rgba(52,152,219,.15)}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#95a5a6;font-size:14px}
+.tab-bar{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto}
+.tab-btn{height:32px;padding:0 14px;border:1px solid #dee2e6;border-radius:16px;background:#fff;cursor:pointer;font-size:13px;white-space:nowrap;transition:all .2s;color:#555}
+.tab-btn:hover{background:#f0f0f0}
+.tab-btn.active{color:#fff;border-color:transparent}
+.topbar-actions{margin-left:auto;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.sort-select{height:32px;border:1px solid #ced4da;border-radius:6px;padding:0 8px;font-size:13px;background:#fff;cursor:pointer;outline:none}
+.action-btn{height:32px;padding:0 12px;border:1px solid #dee2e6;border-radius:6px;background:#fff;cursor:pointer;font-size:13px;transition:background .2s;color:#555}
+.action-btn:hover{background:#f0f0f0}
+
+/* ===== LAYOUT ===== */
+.layout{display:flex;margin-top:56px;min-height:calc(100vh - 56px)}
+.sidebar{width:200px;min-width:200px;background:#fff;border-right:1px solid #dee2e6;padding:20px 16px;position:fixed;top:56px;bottom:0;overflow-y:auto}
+.main{flex:1;margin-left:200px;padding:20px 24px 60px}
+
+/* ===== SIDEBAR ===== */
+.sidebar h3{font-size:14px;color:#7f8c8d;margin-bottom:12px;font-weight:600}
+.stat-total{font-size:15px;font-weight:600;margin-bottom:16px;padding:10px;background:#f8f9fa;border-radius:8px;line-height:1.8}
+.stat-total .num{font-size:20px;font-weight:700;color:#2c3e50}
+.stat-section{margin-bottom:20px}
+.stat-section h4{font-size:13px;color:#95a5a6;margin-bottom:8px;font-weight:500}
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:13px}
+.stat-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.stat-bar{height:4px;border-radius:2px;margin-top:2px;transition:width .3s}
+
+/* ===== CARDS ===== */
+.cards-grid{display:flex;flex-direction:column;gap:8px}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);border:1px solid #eee;overflow:hidden;transition:box-shadow .2s}
+.card:hover{box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.card-collapsed{display:flex;align-items:center;padding:10px 16px;cursor:pointer;gap:10px;min-height:44px}
+.card-ref{font-weight:700;color:#7f8c8d;font-size:13px;white-space:nowrap;min-width:28px}
+.card-author{font-weight:600;font-size:13px;white-space:nowrap;color:#2c3e50}
+.card-core{flex:1;font-size:13px;color:#555;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 8px}
+.relation-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;color:#fff}
+.paper-badge{display:inline-block;padding:1px 7px;border-radius:8px;font-size:10px;font-weight:600;color:#fff;white-space:nowrap}
+.status-dot{width:12px;height:12px;min-width:12px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px #ccc;transition:all .15s}
+.status-dot:hover{transform:scale(1.3)}
+.status-dot.read{background:#27ae60;box-shadow:0 0 0 1px #27ae60}
+.status-dot.unread{background:#e74c3c;box-shadow:0 0 0 1px #e74c3c}
+
+/* ===== EXPANDED CARD ===== */
+.card-expanded{max-height:0;overflow:hidden;transition:max-height .35s ease,padding .35s ease;padding:0 16px}
+.card.open .card-expanded{max-height:1200px;padding:12px 16px 16px}
+.card.open{border-color:#3498db}
+.card-title-en{font-size:15px;font-weight:700;color:#2c3e50;margin-bottom:10px}
+.card-meta{font-size:12px;color:#95a5a6;margin-bottom:14px;display:flex;gap:16px;flex-wrap:wrap}
+.card-meta .stars{color:#f39c12}
+.card-section{margin-bottom:12px}
+.card-section-title{font-size:13px;font-weight:700;color:#2c3e50;margin-bottom:4px}
+.card-section-body{font-size:13px;color:#555;line-height:1.7}
+.abstract-toggle{cursor:pointer;color:#3498db;font-size:13px;font-weight:600;user-select:none;display:inline-flex;align-items:center;gap:4px}
+.abstract-toggle:hover{text-decoration:underline}
+.abstract-content{max-height:0;overflow:hidden;transition:max-height .3s ease;font-size:13px;color:#666;line-height:1.7;margin-top:6px}
+.abstract-content.show{max-height:600px}
+
+/* ===== RELATION COLORS ===== */
+.rel-ally{background:#27ae60}
+.rel-complement{background:#3498db}
+.rel-competitor{background:#e67e22}
+.rel-contradiction{background:#c0392b}
+.rel-background{background:#7f8c8d}
+
+/* ===== FOOTER ===== */
+.footer{position:fixed;bottom:0;left:200px;right:0;height:32px;background:#fff;border-top:1px solid #eee;display:flex;align-items:center;justify-content:center;font-size:12px;color:#95a5a6}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#aaa}
+
+/* No results */
+.no-results{text-align:center;padding:60px 20px;color:#95a5a6;font-size:15px}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-title">LitDigest</div>
+  <div class="search-box">
+    <span class="search-icon">&#128269;</span>
+    <input type="text" id="searchInput" placeholder="Search titles, authors, findings...">
+  </div>
+  <div class="tab-bar" id="tabBar"></div>
+  <div class="topbar-actions">
+    <select class="sort-select" id="sortSelect">
+      <option value="ref">Sort by reference #</option>
+      <option value="year">Sort by year</option>
+      <option value="relation">Sort by relation</option>
+    </select>
+    <button class="action-btn" id="toggleAllBtn" onclick="toggleAll()">Expand All</button>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main" id="mainArea">
+    <div class="cards-grid" id="cardsGrid"></div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">LitDigest v1.0</div>
+
+<script>
+// ===== PAPER GROUPS =====
+const PAPER_GROUPS = [
+  {id:"SurveyA",name:"Project A: Survey Paper",color:"#3498db"},
+  {id:"MethodB",name:"Project B: Method Paper",color:"#e74c3c"},
+  {id:"AppC",name:"Project C: Application Paper",color:"#2ecc71"}
+];
+
+const RELATION_MAP = {
+  ally:          {label:"Ally",icon:"\uD83E\uDD1D",cls:"rel-ally",order:0},
+  complement:    {label:"Complement",icon:"\uD83D\uDD04",cls:"rel-complement",order:1},
+  competitor:    {label:"Competitor",icon:"\u2694\uFE0F",cls:"rel-competitor",order:2},
+  contradiction: {label:"Contradiction",icon:"\u2757",cls:"rel-contradiction",order:3},
+  background:    {label:"Background",icon:"\uD83D\uDCDA",cls:"rel-background",order:4}
+};
+
+// ===== PAPERS DATA (5 demo papers) =====
+const PAPERS_DATA = [
+{
+  id:"vaswani2017",ref:{"SurveyA":1,"MethodB":1},
+  title_en:"Attention Is All You Need",
+  authors:"Vaswani et al.",year:2017,
+  venue:"NeurIPS",venue_quality:3,
+  core_finding:"Self-attention mechanism eliminates recurrence, enabling parallel processing of sequences with superior translation quality",
+  method_data_model:"Transformer architecture with multi-head self-attention, trained on WMT 2014 En-De and En-Fr translation datasets",
+  relation:"background",
+  relation_detail:"Foundational architecture paper; nearly all modern NLP and speech models build on the Transformer",
+  what_to_do:"Cite in background section as the origin of self-attention and Transformer architecture",
+  abstract_en:"We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train. Our model achieves 28.4 BLEU on the WMT 2014 English-to-German translation task, improving over the existing best results by over 2 BLEU. On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.8.",
+  tags:["transformer","self-attention","machine-translation","architecture"],
+  papers:["SurveyA","MethodB"],status:"read"
+},
+{
+  id:"devlin2019",ref:{"SurveyA":2,"MethodB":2,"AppC":1},
+  title_en:"BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+  authors:"Devlin, Chang, Lee & Toutanova",year:2019,
+  venue:"NAACL",venue_quality:3,
+  core_finding:"Bidirectional pre-training via masked language modeling produces representations that transfer to a wide range of NLP tasks with minimal fine-tuning",
+  method_data_model:"BERT-Base (110M) and BERT-Large (340M), pre-trained on BooksCorpus + English Wikipedia with MLM and NSP objectives",
+  relation:"ally",
+  relation_detail:"Demonstrates that self-supervised pre-training followed by fine-tuning is highly effective; directly supports the pre-train-then-adapt paradigm used in our method",
+  what_to_do:"Cite as a key example of the pre-train/fine-tune paradigm; discuss MLM objective in related work",
+  abstract_en:"We introduce a new language representation model called BERT, which stands for Bidirectional Encoder Representations from Transformers. Unlike recent language representation models, BERT is designed to pre-train deep bidirectional representations from unlabeled text by jointly conditioning on both left and right context in all layers. As a result, the pre-trained BERT model can be fine-tuned with just one additional output layer to create state-of-the-art models for a wide range of tasks.",
+  tags:["bert","pre-training","nlp","masked-language-model","fine-tuning"],
+  papers:["SurveyA","MethodB","AppC"],status:"read"
+},
+{
+  id:"he2016",ref:{"SurveyA":3,"MethodB":3},
+  title_en:"Deep Residual Learning for Image Recognition",
+  authors:"He, Zhang, Ren & Sun",year:2016,
+  venue:"CVPR",venue_quality:3,
+  core_finding:"Residual connections enable training of extremely deep networks (100+ layers) by mitigating the vanishing gradient problem",
+  method_data_model:"ResNet (18/34/50/101/152 layers) with skip connections, evaluated on ImageNet and CIFAR-10",
+  relation:"complement",
+  relation_detail:"Residual connections are now standard in Transformer blocks; understanding ResNet helps explain why deep Transformers train stably",
+  what_to_do:"Cite in methods section when explaining residual connections in our architecture",
+  abstract_en:"Deeper neural networks are more difficult to train. We present a residual learning framework to ease the training of networks that are substantially deeper than those used previously. We explicitly reformulate the layers as learning residual functions with reference to the layer inputs, instead of learning unreferenced functions. On the ImageNet dataset, we evaluate residual nets with a depth of up to 152 layers, and achieve 3.57% error on the ImageNet test set, winning the 1st place on the ILSVRC 2015 classification task.",
+  tags:["resnet","residual-learning","computer-vision","deep-networks","skip-connections"],
+  papers:["SurveyA","MethodB"],status:"read"
+},
+{
+  id:"goodfellow2014",ref:{"SurveyA":4,"AppC":2},
+  title_en:"Generative Adversarial Nets",
+  authors:"Goodfellow et al.",year:2014,
+  venue:"NeurIPS",venue_quality:3,
+  core_finding:"A minimax game between a generator and discriminator produces realistic synthetic data without explicit density estimation",
+  method_data_model:"Generator and discriminator MLPs trained adversarially on MNIST, TFD, and CIFAR-10",
+  relation:"competitor",
+  relation_detail:"Offers an alternative generative paradigm to VAEs and autoregressive models; competes with diffusion models in later work",
+  what_to_do:"Compare GAN-based augmentation against our approach in the discussion of data augmentation strategies",
+  abstract_en:"We propose a new framework for estimating generative models via an adversarial process, in which we simultaneously train two models: a generative model G that captures the data distribution, and a discriminative model D that estimates the probability that a sample came from the training data rather than G. The training procedure for G is to maximize the probability of D making a mistake. In the space of arbitrary functions G and D, a unique solution exists, with G recovering the training data distribution and D equal to 1/2 everywhere.",
+  tags:["gan","generative-model","adversarial-training","unsupervised-learning"],
+  papers:["SurveyA","AppC"],status:"unread"
+},
+{
+  id:"brown2020",ref:{"SurveyA":5,"MethodB":4,"AppC":3},
+  title_en:"Language Models are Few-Shot Learners",
+  authors:"Brown et al.",year:2020,
+  venue:"NeurIPS",venue_quality:3,
+  core_finding:"Scaling language models to 175B parameters yields strong few-shot and zero-shot performance without gradient updates",
+  method_data_model:"GPT-3 (175B parameters), autoregressive Transformer, trained on a filtered Common Crawl corpus (570 GB text)",
+  relation:"ally",
+  relation_detail:"Demonstrates scaling laws and in-context learning; supports the hypothesis that larger pre-trained models generalize better with less task-specific data",
+  what_to_do:"Reference in discussion of scaling laws and the trade-off between model size and fine-tuning data requirements",
+  abstract_en:"Recent work has demonstrated substantial gains on many NLP tasks and benchmarks by pre-training on a large corpus of text followed by fine-tuning on a specific task. We show that scaling up language models greatly improves task-agnostic, few-shot performance, sometimes even reaching competitiveness with prior state-of-the-art fine-tuning approaches. Specifically, we train GPT-3, an autoregressive language model with 175 billion parameters, and test its performance in the few-shot setting.",
+  tags:["gpt-3","language-model","few-shot","scaling","in-context-learning"],
+  papers:["SurveyA","MethodB","AppC"],status:"unread"
+}
+];
+
+// ===== STATE =====
+let currentFilter = "All";
+let currentSort = "ref";
+let searchQuery = "";
+let allExpanded = false;
+let searchTimer = null;
+
+// ===== LOCALSTORAGE =====
+const LS_KEY = "litdigest_status";
+function loadStatus(){
+  try{ return JSON.parse(localStorage.getItem(LS_KEY)) || {}; }catch(e){ return {}; }
+}
+function saveStatus(obj){ localStorage.setItem(LS_KEY, JSON.stringify(obj)); }
+function getStatus(id){
+  const s = loadStatus();
+  return s[id] !== undefined ? s[id] : null;
+}
+function setStatus(id, val){
+  const s = loadStatus();
+  s[id] = val;
+  saveStatus(s);
+}
+function getPaperStatus(paper){
+  const stored = getStatus(paper.id);
+  if(stored !== null) return stored;
+  return paper.status || "unread";
+}
+
+// ===== HELPERS =====
+function getRefNum(paper){
+  const refs = Object.values(paper.ref);
+  return refs.length > 0 ? Math.min(...refs) : 999;
+}
+function getGroupColor(gid){
+  const g = PAPER_GROUPS.find(x=>x.id===gid);
+  return g ? g.color : "#999";
+}
+function starsStr(n){
+  return "\u2605".repeat(n) + "\u2606".repeat(3-n);
+}
+
+// ===== FILTER + SORT =====
+function getFilteredPapers(){
+  let papers = [...PAPERS_DATA];
+  // tab filter
+  if(currentFilter !== "All"){
+    papers = papers.filter(p => p.papers.includes(currentFilter));
+  }
+  // search filter
+  if(searchQuery.trim()){
+    const q = searchQuery.trim().toLowerCase();
+    papers = papers.filter(p => {
+      return (p.title_en.toLowerCase().includes(q) ||
+              p.authors.toLowerCase().includes(q) ||
+              p.core_finding.toLowerCase().includes(q) ||
+              p.relation_detail.toLowerCase().includes(q) ||
+              p.what_to_do.toLowerCase().includes(q) ||
+              (p.abstract_en && p.abstract_en.toLowerCase().includes(q)) ||
+              (p.tags && p.tags.some(t=>t.toLowerCase().includes(q))));
+    });
+  }
+  // sort
+  if(currentSort === "ref"){
+    papers.sort((a,b) => getRefNum(a) - getRefNum(b));
+  } else if(currentSort === "year"){
+    papers.sort((a,b) => a.year - b.year);
+  } else if(currentSort === "relation"){
+    papers.sort((a,b) => RELATION_MAP[a.relation].order - RELATION_MAP[b.relation].order);
+  }
+  return papers;
+}
+
+// ===== RENDER TABS =====
+function renderTabs(){
+  const bar = document.getElementById("tabBar");
+  let html = `<button class="tab-btn ${currentFilter==="All"?"active":""}" style="${currentFilter==="All"?"background:#2c3e50;color:#fff;":""}" onclick="setFilter('All')">All</button>`;
+  PAPER_GROUPS.forEach(g => {
+    const active = currentFilter === g.id;
+    const style = active ? `background:${g.color};color:#fff;` : "";
+    html += `<button class="tab-btn ${active?"active":""}" style="${style}" onclick="setFilter('${g.id}')">${g.name}</button>`;
+  });
+  bar.innerHTML = html;
+}
+
+// ===== RENDER SIDEBAR =====
+function renderSidebar(){
+  const papers = getFilteredPapers();
+  const total = papers.length;
+  let readCount = 0, unreadCount = 0;
+  const relCounts = {};
+  Object.keys(RELATION_MAP).forEach(k => relCounts[k] = 0);
+
+  papers.forEach(p => {
+    const st = getPaperStatus(p);
+    if(st === "read") readCount++; else unreadCount++;
+    relCounts[p.relation] = (relCounts[p.relation]||0) + 1;
+  });
+
+  let html = `<h3>Statistics</h3>`;
+  html += `<div class="stat-total">`;
+  html += `Total: <span class="num">${total}</span> papers<br>`;
+  html += `<span style="color:#27ae60">Read: ${readCount}</span><br>`;
+  html += `<span style="color:#e74c3c">Unread: ${unreadCount}</span>`;
+  html += `</div>`;
+
+  html += `<div class="stat-section"><h4>Relation Types</h4>`;
+  Object.keys(RELATION_MAP).forEach(k => {
+    const r = RELATION_MAP[k];
+    const cnt = relCounts[k] || 0;
+    const pct = total > 0 ? (cnt/total*100).toFixed(0) : 0;
+    html += `<div class="stat-row"><span><span class="stat-dot" style="background:${getRelColor(k)}"></span>${r.icon} ${r.label}</span><span>${cnt}</span></div>`;
+    html += `<div class="stat-bar" style="width:${pct}%;background:${getRelColor(k)}"></div>`;
+  });
+  html += `</div>`;
+
+  // paper group counts
+  html += `<div class="stat-section"><h4>Project Distribution</h4>`;
+  PAPER_GROUPS.forEach(g => {
+    const cnt = papers.filter(p => p.papers.includes(g.id)).length;
+    html += `<div class="stat-row"><span><span class="stat-dot" style="background:${g.color}"></span>${g.id}</span><span>${cnt}</span></div>`;
+  });
+  html += `</div>`;
+
+  document.getElementById("sidebar").innerHTML = html;
+}
+
+function getRelColor(rel){
+  const map = {ally:"#27ae60",complement:"#3498db",competitor:"#e67e22",contradiction:"#c0392b",background:"#7f8c8d"};
+  return map[rel] || "#999";
+}
+
+// ===== RENDER CARDS =====
+function renderCards(){
+  const papers = getFilteredPapers();
+  const grid = document.getElementById("cardsGrid");
+
+  if(papers.length === 0){
+    grid.innerHTML = `<div class="no-results">No matching papers found.</div>`;
+    return;
+  }
+
+  let html = "";
+  papers.forEach(p => {
+    const refNum = getRefNum(p);
+    const r = RELATION_MAP[p.relation];
+    const st = getPaperStatus(p);
+
+    // collapsed row
+    html += `<div class="card" id="card-${p.id}">`;
+    html += `<div class="card-collapsed" onclick="toggleCard('${p.id}')">`;
+    html += `<span class="card-ref">[${refNum}]</span>`;
+    html += `<span class="card-author">${p.authors} ${p.year}</span>`;
+    html += `<span class="card-core">${p.core_finding}</span>`;
+    html += `<span class="relation-badge ${r.cls}">${r.icon}${r.label}</span>`;
+    p.papers.forEach(gid => {
+      html += ` <span class="paper-badge" style="background:${getGroupColor(gid)}">${gid}</span>`;
+    });
+    html += ` <span class="status-dot ${st}" title="${st==="read"?"Read":"Unread"}" onclick="event.stopPropagation();toggleStatus('${p.id}')"></span>`;
+    html += `</div>`;
+
+    // expanded section
+    html += `<div class="card-expanded">`;
+    html += `<div class="card-title-en">${p.title_en}</div>`;
+    html += `<div class="card-meta">`;
+    html += `<span>${p.authors}</span>`;
+    html += `<span>${p.year}</span>`;
+    html += `<span>${p.venue}</span>`;
+    html += `<span class="stars">${starsStr(p.venue_quality)}</span>`;
+    html += `</div>`;
+
+    html += `<div class="card-section"><div class="card-section-title">Core Finding</div><div class="card-section-body">${p.core_finding}</div></div>`;
+    html += `<div class="card-section"><div class="card-section-title">Method / Data / Model</div><div class="card-section-body">${p.method_data_model}</div></div>`;
+    html += `<div class="card-section"><div class="card-section-title">${r.icon} Relation to Our Work <span class="relation-badge ${r.cls}" style="font-size:11px;vertical-align:middle">${r.label}</span></div><div class="card-section-body">${p.relation_detail}</div></div>`;
+    html += `<div class="card-section"><div class="card-section-title">Action Items</div><div class="card-section-body">${p.what_to_do}</div></div>`;
+
+    if(p.abstract_en){
+      html += `<div class="card-section">`;
+      html += `<div class="abstract-toggle" onclick="event.stopPropagation();toggleAbstract('${p.id}')"><span id="abs-arrow-${p.id}">\u25B6</span> Abstract</div>`;
+      html += `<div class="abstract-content" id="abs-${p.id}">${p.abstract_en}</div>`;
+      html += `</div>`;
+    }
+
+    html += `</div></div>`;
+  });
+  grid.innerHTML = html;
+
+  // restore expanded state
+  if(allExpanded){
+    document.querySelectorAll(".card").forEach(c => c.classList.add("open"));
+    document.querySelectorAll(".abstract-content").forEach(a => { a.classList.remove("show"); });
+  }
+}
+
+// ===== INTERACTIONS =====
+function toggleCard(id){
+  const card = document.getElementById("card-"+id);
+  if(card) card.classList.toggle("open");
+}
+
+function toggleStatus(id){
+  const current = getPaperStatus(PAPERS_DATA.find(p=>p.id===id));
+  const next = current === "read" ? "unread" : "read";
+  setStatus(id, next);
+  renderCards();
+  renderSidebar();
+}
+
+function toggleAbstract(id){
+  const el = document.getElementById("abs-"+id);
+  const arrow = document.getElementById("abs-arrow-"+id);
+  if(el){
+    el.classList.toggle("show");
+    if(arrow) arrow.textContent = el.classList.contains("show") ? "\u25BC" : "\u25B6";
+  }
+}
+
+function toggleAll(){
+  allExpanded = !allExpanded;
+  const btn = document.getElementById("toggleAllBtn");
+  btn.textContent = allExpanded ? "Collapse All" : "Expand All";
+  document.querySelectorAll(".card").forEach(c => {
+    if(allExpanded) c.classList.add("open");
+    else c.classList.remove("open");
+  });
+}
+
+function setFilter(f){
+  currentFilter = f;
+  allExpanded = false;
+  document.getElementById("toggleAllBtn").textContent = "Expand All";
+  renderTabs();
+  renderCards();
+  renderSidebar();
+}
+
+// ===== SEARCH (debounced) =====
+document.getElementById("searchInput").addEventListener("input", function(e){
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(function(){
+    searchQuery = e.target.value;
+    renderCards();
+    renderSidebar();
+  }, 300);
+});
+
+// ===== SORT =====
+document.getElementById("sortSelect").addEventListener("change", function(e){
+  currentSort = e.target.value;
+  renderCards();
+});
+
+// ===== INIT =====
+renderTabs();
+renderCards();
+renderSidebar();
+</script>
+</body>
+</html>
