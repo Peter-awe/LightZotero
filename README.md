@@ -1,4 +1,4 @@
-# LitDigest — Paper Review Dashboard
+# LightZotero — Paper Review Dashboard
 
 A single-file, offline literature management tool for researchers. Track papers you've read, organize by project, and review key findings at a glance.
 
